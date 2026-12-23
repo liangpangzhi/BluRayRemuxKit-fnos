@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>蓝光原盘无损转换</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --line:#e4e7ec; --text:#1f2430; --muted:#6b7280;
+    --primary:#2b6ef5; --primary-dark:#1f57c8; --ok:#12805c; --warn:#b45309; --err:#c0392b;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{padding:16px 20px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:600}
+  .ver{font-size:12px;color:var(--muted)}
+  .badges{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+  .badge{font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);background:#fafbfc;color:var(--muted)}
+  .badge.ok{color:var(--ok);border-color:#bfe6d6;background:#f1fbf7}
+  .badge.err{color:var(--err);border-color:#f2c9c4;background:#fdf4f3}
+  nav{display:flex;gap:4px;padding:0 20px;background:var(--card);border-bottom:1px solid var(--line)}
+  nav button{border:0;background:transparent;padding:11px 14px;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+  nav button.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+  main{padding:18px 20px 60px;max-width:1180px;margin:0 auto}
+  section{display:none}
+  section.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+  .card h2{font-size:14px;margin:0 0 12px;font-weight:600}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  label.field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted);min-width:180px}
+  input[type=text],input[type=number],select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;background:#fff;color:var(--text);min-width:160px}
+  input[type=text]:focus,select:focus{outline:2px solid #d6e4ff;border-color:var(--primary)}
+  button.primary{background:var(--primary);color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer}
+  button.primary:hover{background:var(--primary-dark)}
+  button.ghost{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 13px;font-size:13px;cursor:pointer;color:var(--text)}
+  button.ghost:hover{border-color:#c9d3e6}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{color:var(--muted);font-weight:500;font-size:12px;background:#fbfcfd}
+  tr.sel{background:#f3f7ff}
+  .tag{font-size:11px;padding:2px 7px;border-radius:6px;background:#eef2f8;color:#48536b}
+  .tag.iso{background:#eef6ec;color:#2f6b3a}
+  .muted{color:var(--muted)}
+  .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all}
+  .progress{height:7px;border-radius:6px;background:#eef1f5;overflow:hidden}
+  .progress>i{display:block;height:100%;background:var(--primary);width:0;transition:width .4s}
+  .job{border:1px solid var(--line);border-radius:var(--radius);padding:13px 14px;margin-bottom:10px;background:#fff}
+  .job .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .job .name{font-weight:600}
+  .job .acts{margin-left:auto;display:flex;gap:6px}
+  .status{font-size:12px;padding:2px 8px;border-radius:20px;background:#eef2f8;color:#48536b}
+  .status.running{background:#eaf2fe;color:var(--primary)}
+  .status.done{background:#eaf8f1;color:var(--ok)}
+  .status.failed{background:#fdeeec;color:var(--err)}
+  .status.canceled{background:#f4f4f5;color:var(--muted)}
+  .empty{padding:26px;text-align:center;color:var(--muted);font-size:13px}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+  .warnbox{background:#fff8ed;border:1px solid #f5dcb8;color:#8a5200;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:10px}
+  .fileline{font-size:12px;color:#33405a;word-break:break-all}
+  dialog{border:0;border-radius:12px;padding:0;width:min(680px,92vw);box-shadow:0 20px 60px rgba(16,24,40,.25)}
+  dialog::backdrop{background:rgba(16,24,40,.45)}
+  .dlg-h{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;font-weight:600}
+  .dlg-b{padding:14px 16px;max-height:60vh;overflow:auto}
+  .dlg-f{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+  .dirlist{list-style:none;margin:0;padding:0}
+  .dirlist li{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center}
+  .dirlist li:hover{background:#f3f7ff}
+  pre.log{background:#0f1420;color:#d7e0ea;border-radius:8px;padding:12px;font-size:12px;max-height:48vh;overflow:auto;margin:0;white-space:pre-wrap;word-break:break-all}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .field-inline{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+  .input-group{display:flex;align-items:center;gap:8px}
+  .input-group>input[type=text]{flex:1 1 auto;height:34px;line-height:20px;padding:0 10px;min-width:180px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff;color:var(--text)}
+  .input-group>input[type=text][readonly]{cursor:pointer;background:#fbfcfd}
+  .input-group>button{height:34px;padding:0 14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;white-space:nowrap}
+  .switch{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text)}
+  .switch input{width:16px;height:16px}
+  code{background:#f2f4f7;padding:1px 5px;border-radius:4px;font-size:12px}
+  .dirchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .dirchip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px 4px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:12px;max-width:100%}
+  .dirchip .mono{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chipx{border:0;background:transparent;color:#98a2b3;cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+  .chipx:hover{color:#d92d20}
+  .btn-file{border:1px solid var(--line)!important;background:#fff}
+  .quick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .browse-err{color:#b42318;background:#fef3f2;border:1px solid #fecdca;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>蓝光原盘无损转换</h1>
+  <span class="ver" id="ver"></span>
+  <div class="badges" id="badges"></div>
+</header>
+
+<nav>
+  <button data-tab="convert" class="active">扫描转换</button>
+  <button data-tab="jobs">任务队列</button>
+  <button data-tab="settings">设置</button>
+  <button data-tab="help">依赖与说明</button>
+</nav>
+
+<main>
+  <!-- 扫描转换 -->
+  <section id="tab-convert" class="active">
+    <div class="card">
+      <h2>选择要扫描的目录</h2>
+      <div class="row">
+        <button class="ghost btn-file" id="btnPickScanDirs">📂 选择文件夹</button>
+        <span class="muted" style="margin:0">选中的文件夹会加入下方列表，可添加多个</span>
+        <label class="field" style="margin-left:auto">扫描深度
+          <input type="number" id="scanDepth" min="1" max="12" value="4" />
+        </label>
+        <button class="primary" id="btnScan">开始扫描</button>
+      </div>
+      <div class="dirchips" id="scanDirChips"></div>
+      <div class="hint">扫描会识别两类对象：含 <code>BDMV</code> 的原盘文件夹、以及 <code>.iso</code> 镜像。ISO 需要系统内存在 7z 才能读出内部流文件。</div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <h2 style="margin:0">扫描结果 <span class="muted" id="discCount"></span></h2>
+        <div style="margin-left:auto" class="row">
+          <button class="ghost" id="btnSelectAll">全选可转换</button>
+          <button class="primary" id="btnSubmit" disabled>加入转换队列</button>
+        </div>
+      </div>
+      <div id="discWrap"><div class="empty">还没有扫描结果，先选择一个目录开始扫描。</div></div>
+    </div>
+  </section>
+
+  <!-- 任务队列 -->
+  <section id="tab-jobs">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <h2 style="margin:0">任务队列</h2>
+        <div style="margin-left:auto" class="row">
+          <span class="muted" id="jobStats"></span>
+          <button class="ghost" id="btnRefreshJobs">刷新</button>
+        </div>
+      </div>
+      <div id="jobWrap"><div class="empty">暂无任务。</div></div>
+    </div>
+  </section>
+
+  <!-- 设置 -->
+  <section id="tab-settings">
+    <div class="card">
+      <h2>输出</h2>
+      <div class="hint" style="line-height:1.9">
+        转换结果直接写入镜像文件所在文件夹，文件名与镜像同名：<code>镜像目录/镜像名.mkv</code>。<br />
+        同一张盘识别出多个正片时依次命名为 <code>镜像名 - 01.mkv</code>、<code>镜像名 - 02.mkv</code>。<br />
+        目标文件已存在时自动追加 <code>(2)</code> 等序号，不覆盖历史文件。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>正片识别</h2>
+      <div class="grid2">
+        <label class="switch"><input type="checkbox" id="cfgLargest" /> 每张盘只转换时长最长的正片</label>
+        <label class="field">最短时长（分钟）
+          <input type="number" id="cfgMinDur" min="0" max="300" value="20" />
+        </label>
+      </div>
+      <div class="hint">关闭“只转换最长正片”后，会转换所有时长达到阈值的视频，适合剧集盘（一碟多集）。</div>
+    </div>
+
+    <div class="card">
+      <h2>轨道处理</h2>
+      <div class="grid2">
+        <label class="switch"><input type="checkbox" id="cfgCommentary" /> 丢弃评论音轨</label>
+        <label class="switch"><input type="checkbox" id="cfgBestAudio" /> 每种语言仅保留最高规格音轨</label>
+        <label class="switch"><input type="checkbox" id="cfgSimpSubs" /> 字幕仅保留中英文</label>
+        <label class="field">并发任务数
+          <input type="number" id="cfgConcurrent" min="1" max="4" value="1" />
+        </label>
+      </div>
+      <div class="hint">视频轨始终无损直通，不做任何重编码。音频与字幕的取舍只影响封装哪些轨道。</div>
+    </div>
+
+    <div class="card">
+      <h2>外部工具</h2>
+      <div class="row">
+        <label class="field" style="flex:1">mkvmerge 路径<input type="text" id="cfgMkvmerge" placeholder="/usr/bin/mkvmerge" /></label>
+        <label class="field" style="flex:1">7z 路径<input type="text" id="cfg7z" placeholder="/usr/bin/7z" /></label>
+      </div>
+      <div class="hint">留空即使用随安装包内置的版本（推荐）。如需改用系统中其他版本，可在此填写完整路径。</div>
+    </div>
+
+    <div class="warnbox">
+      <label class="switch"><input type="checkbox" id="cfgDelete" /> 转换成功后删除源文件（原盘目录或 ISO 镜像）</label>
+      <div class="hint" style="color:#8a5200">高风险：删除后无法通过本应用恢复。仅在确认输出文件无误后再启用。</div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="row">
+        <button class="primary" id="btnSave">保存设置</button>
+        <span class="muted" id="saveHint"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 帮助 -->
+  <section id="tab-help">
+    <div class="card">
+      <h2>运行依赖</h2>
+      <table>
+        <thead><tr><th>工具</th><th>用途</th><th>当前状态</th></tr></thead>
+        <tbody id="helpTools"></tbody>
+      </table>
+      <div class="hint">mkvmerge 属于 MKVToolNix，负责无损封装；7z 用于读取 ISO 镜像内部结构。两者都缺失时应用仍可扫描原盘文件夹，但无法完成转换。</div>
+    </div>
+    <div class="card">
+      <h2>依赖说明</h2>
+      <div class="hint" style="line-height:1.9">
+        本应用已把 <code>mkvmerge</code>（MKVToolNix 74.0.0）与 <code>7zz</code>（7-Zip 26.06）连同全部运行库打包进安装包，<br />
+        安装后分别位于 <code>应用目录/bin</code> 与 <code>应用目录/lib</code>，不需要在飞牛上另行安装，也不受系统自带版本影响。<br />
+        除飞牛平台的 <code>python312</code> 运行时外，本应用没有任何外部依赖，离线安装即可使用。
+      </div>
+      <div class="row" style="margin-top:12px"><button class="ghost" id="btnRecheck">重新检测</button></div>
+    </div>
+    <div class="card">
+      <h2>输出规则</h2>
+      <div class="hint" style="line-height:1.9">
+        · 光盘名称优先取自 <code>BDMV/META/DL/bdmt_*.xml</code> 中的 <code>di:name</code>；ISO 优先取卷名，取不到则用文件名。<br />
+        · 输出固定保存在镜像所在文件夹，文件名取镜像文件名：<code>镜像目录/镜像名.mkv</code>。<br />
+        · 一张盘识别出多个正片时依次命名为 <code>镜像名 - 01.mkv</code>、<code>镜像名 - 02.mkv</code>，均放在镜像同目录。<br />
+        · 光盘名称中的 Windows/Unix 非法字符会被替换为空格，超长自动截断。<br />
+        · 输出文件已存在时自动追加 <code>(2)</code> 等序号，不覆盖历史文件。<br />
+        · 转换采用 mkvmerge 直通封装，画质与音质与原盘一致，仅去除原盘菜单与不必要轨道。
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 目录选择 -->
+<dialog id="dlgBrowse">
+  <div class="dlg-h">选择目录<span class="muted mono" id="browsePath" style="font-weight:400"></span></div>
+  <div class="dlg-b">
+    <div class="quick" id="browseQuick"></div>
+    <div class="browse-err" id="browseError" style="display:none"></div>
+    <ul class="dirlist" id="browseList"></ul>
+    <div class="hint" id="browseHint"></div>
+  </div>
+  <div class="dlg-f">
+    <button class="ghost" id="browseUp">上一级</button>
+    <button class="ghost" id="browseCancel">取消</button>
+    <button class="primary" id="browsePick">选择此目录</button>
+  </div>
+</dialog>
+
+<!-- 日志 -->
+<dialog id="dlgLog">
+  <div class="dlg-h">任务日志</div>
+  <div class="dlg-b"><pre class="log" id="logBody"></pre></div>
+  <div class="dlg-f"><button class="ghost" id="logClose">关闭</button></div>
+</dialog>
+
+<script>
+(function(){
+  var BASE = location.pathname.replace(/\/+$/,'');
+  var state = { overview:null, discs:[], selected:{}, jobs:[], browseTarget:null, browseCur:'', scanDirs:[] };
+
+  function api(path, opts){
+    opts = opts || {};
+    var url = BASE + path;
+    var init = { method: opts.method || 'GET', headers:{'Content-Type':'application/json'} };
+    if (opts.body) init.body = JSON.stringify(opts.body);
+    return fetch(url, init).then(function(r){
+      return r.json().catch(function(){ return {ok:false,error:'HTTP '+r.status}; });
+    }).then(function(j){
+      if (!j.ok) throw new Error(j.error || '请求失败');
+      return j.data;
+    });
+  }
+  function el(id){ return document.getElementById(id); }
+  function fmtSize(n){
+    if (!n) return '—';
+    var u=['B','KB','MB','GB','TB'], i=0, v=n;
+    while(v>=1024 && i<u.length-1){ v/=1024; i++; }
+    return v.toFixed(v<10?2:1)+' '+u[i];
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+  // ---------- 标签页
+  document.querySelectorAll('nav button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('nav button').forEach(function(b){ b.classList.remove('active'); });
+      document.querySelectorAll('main section').forEach(function(s){ s.classList.remove('active'); });
+      btn.classList.add('active');
+      el('tab-'+btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // ---------- 概览
+  function loadOverview(){
+    return api('/api/overview').then(function(data){
+      state.overview = data;
+      el('ver').textContent = 'v' + data.app.version;
+      var b = [];
+      b.push(badge('mkvmerge', data.tools.mkvmerge.path, data.tools.mkvmerge.version, data.tools.mkvmerge.bundled));
+      b.push(badge('7zz', data.tools.sevenzip.path, data.tools.sevenzip.version, data.tools.sevenzip.bundled));
+      el('badges').innerHTML = b.join('');
+      renderScanRoots(data);
+      renderSettings(data.config);
+      renderHelpTools(data);
+      el('jobStats').textContent = '排队 ' + (data.stats.queued||0) + ' · 进行中 ' + (data.stats.running||0) +
+        ' · 完成 ' + (data.stats.done||0) + ' · 失败 ' + (data.stats.failed||0);
+    }).catch(function(e){
+      el('badges').innerHTML = '<span class="badge err">服务未就绪：'+esc(e.message)+'</span>';
+    });
+  }
+  function badge(name, path, version, bundled){
+    if (path) {
+      var m = /(\d+\.\d+(?:\.\d+)?)/.exec(version || '');
+      var ver = m ? ' v' + m[1] : '';
+      var label = bundled ? name + ' 内置' + ver : name + ' 就绪' + ver;
+      return '<span class="badge ok" title="'+esc(version||path)+'">'+label+'</span>';
+    }
+    return '<span class="badge err">'+name+' 未检测到</span>';
+  }
+
+  // ---------- 扫描目录（多目录清单，交互参考 sacd2dsf）
+  function renderScanRoots(data){
+    state.scanDirs = (data.config.scan_paths || []).slice();
+    el('scanDepth').value = data.config.scan_depth || 4;
+    renderScanChips();
+  }
+
+  function renderScanChips(){
+    var wrap = el('scanDirChips');
+    if (!wrap) return;
+    if (!state.scanDirs.length){
+      wrap.innerHTML = '<span class="muted">尚未添加扫描目录，点击「选择文件夹」添加。</span>';
+      return;
+    }
+    wrap.innerHTML = state.scanDirs.map(function(p, i){
+      return '<span class="dirchip"><span class="mono" title="'+esc(p)+'">'+esc(p)+'</span>' +
+        '<button class="chipx" data-i="'+i+'" title="移除">×</button></span>';
+    }).join('');
+    wrap.querySelectorAll('.chipx').forEach(function(b){
+      b.addEventListener('click', function(){
+        state.scanDirs.splice(parseInt(b.dataset.i, 10), 1);
+        saveScanDirs();
+      });
+    });
+  }
+
+  function saveScanDirs(){
+    return api('/api/config', {method:'POST', body:{scan_paths: state.scanDirs}}).then(function(){
+      return loadOverview();
+    }).catch(function(e){ alert(e.message); });
+  }
+
+  function addScanDir(path){
+    if (!path) return;
+    if (state.scanDirs.indexOf(path) < 0) state.scanDirs.push(path);
+    saveScanDirs();
+  }
+
+  el('btnScan').addEventListener('click', function(){
+    var roots = (state.scanDirs || []).slice();
+    if (!roots.length) {
+      el('discWrap').innerHTML = '<div class="empty">还没有扫描目录，请先点击「选择文件夹」添加。</div>';
+      return;
+    }
+    var btn = el('btnScan');
+    btn.disabled = true; btn.textContent = '扫描中…';
+    el('discWrap').innerHTML = '<div class="empty">正在扫描，磁盘上原盘较多时可能需要几十秒…</div>';
+    api('/api/scan', {method:'POST', body:{paths:roots, depth: parseInt(el('scanDepth').value||4)}})
+      .then(function(data){
+        state.discs = data.discs || [];
+        state.selected = {};
+        renderDiscs();
+      })
+      .catch(function(e){ el('discWrap').innerHTML = '<div class="empty">'+esc(e.message)+'</div>'; })
+      .finally(function(){ btn.disabled=false; btn.textContent='开始扫描'; });
+  });
+
+  function renderDiscs(){
+    el('discCount').textContent = state.discs.length ? '（共 ' + state.discs.length + ' 个）' : '';
+    if (!state.discs.length){
+      el('discWrap').innerHTML = '<div class="empty">该目录下没有发现蓝光原盘（BDMV）或 ISO 镜像。</div>';
+      el('btnSubmit').disabled = true;
+      return;
+    }
+    var rows = state.discs.map(function(d, i){
+      var checked = state.selected[d.id] ? 'checked' : '';
+      var typeTag = d.type === 'iso' ? '<span class="tag iso">ISO 镜像</span>' : '<span class="tag">原盘文件夹</span>';
+      var ready = d.ready ? '<span class="muted">可转换</span>' : '<span style="color:#b45309">'+esc(d.note||'不可转换')+'</span>';
+      return '<tr class="'+(state.selected[d.id]?'sel':'')+'" data-id="'+esc(d.id)+'">' +
+        '<td style="width:34px"><input type="checkbox" '+(d.ready?'':'disabled')+' '+checked+' data-id="'+esc(d.id)+'" /></td>' +
+        '<td><div style="font-weight:600">'+esc(d.name)+'</div><div class="mono muted">'+esc(d.path)+'</div></td>' +
+        '<td>'+typeTag+'</td>' +
+        '<td>'+fmtSize(d.size)+'</td>' +
+        '<td class="muted">'+(d.stream_count||0)+' 个流 / '+(d.playlists||0)+' 个播放列表</td>' +
+        '<td>'+ready+'</td>' +
+        '</tr>';
+    }).join('');
+    el('discWrap').innerHTML = '<table><thead><tr><th></th><th>光盘 / 路径</th><th>类型</th><th>大小</th><th>结构</th><th>状态</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    el('discWrap').querySelectorAll('input[type=checkbox]').forEach(function(cb){
+      cb.addEventListener('change', function(){
+        state.selected[cb.dataset.id] = cb.checked;
+        cb.closest('tr').classList.toggle('sel', cb.checked);
+        syncSubmit();
+      });
+    });
+    syncSubmit();
+  }
+  function syncSubmit(){
+    var n = Object.keys(state.selected).filter(function(k){ return state.selected[k]; }).length;
+    el('btnSubmit').disabled = n === 0;
+    el('btnSubmit').textContent = n ? ('加入转换队列（'+n+'）') : '加入转换队列';
+  }
+  el('btnSelectAll').addEventListener('click', function(){
+    state.discs.forEach(function(d){ if (d.ready) state.selected[d.id] = true; });
+    renderDiscs();
+  });
+  el('btnSubmit').addEventListener('click', function(){
+    var picked = state.discs.filter(function(d){ return state.selected[d.id] && d.ready; });
+    if (!picked.length) return;
+    var btn = el('btnSubmit');
+    btn.disabled = true;
+    api('/api/jobs', {method:'POST', body:{discs:picked.map(function(d){
+      return {name:d.name, type:d.type, path:d.path};
+    })}}).then(function(){
+      state.selected = {};
+      renderDiscs();
+      loadJobs();
+      document.querySelector('nav button[data-tab=jobs]').click();
+    }).catch(function(e){ alert(e.message); })
+      .finally(function(){ syncSubmit(); });
+  });
+
+  // ---------- 任务
+  function loadJobs(){
+    return api('/api/jobs').then(function(list){ state.jobs = list || []; renderJobs(); })
+      .catch(function(){});
+  }
+  function renderJobs(){
+    if (!state.jobs.length){
+      el('jobWrap').innerHTML = '<div class="empty">暂无任务。</div>';
+      return;
+    }
+    el('jobWrap').innerHTML = state.jobs.map(function(j){
+      var acts = [];
+      if (j.status === 'queued' || j.status === 'running') acts.push('<button class="ghost" data-act="cancel" data-id="'+j.id+'">取消</button>');
+      if (j.status === 'failed' || j.status === 'canceled' || j.status === 'done') acts.push('<button class="ghost" data-act="retry" data-id="'+j.id+'">重新执行</button>');
+      acts.push('<button class="ghost" data-act="log" data-id="'+j.id+'">日志</button>');
+      acts.push('<button class="ghost" data-act="delete" data-id="'+j.id+'">移除</button>');
+      var files = (j.videos||[]).map(function(v){
+        return '<div class="fileline">· '+esc(v.file)+' <span class="muted">('+esc(v.size_text||fmtSize(v.size))+(v.duration?(" · "+v.duration+" 秒"):"")+')</span></div>';
+      }).join('');
+      return '<div class="job">' +
+        '<div class="top"><span class="name">'+esc(j.disc_name)+'</span>' +
+        '<span class="status '+(j.status||'')+'">'+statusText(j.status)+'</span>' +
+        '<span class="muted">'+esc(j.stage||'')+'</span>' +
+        '<div class="acts">'+acts.join('')+'</div></div>' +
+        '<div class="mono muted" style="margin:4px 0 8px">'+esc(j.source)+'</div>' +
+        '<div class="progress"><i style="width:'+(j.progress||0)+'%"></i></div>' +
+        (j.message ? '<div class="hint">'+esc(j.message)+'</div>' : '') +
+        (files ? '<div style="margin-top:8px">'+files+'</div>' : '') +
+        '</div>';
+    }).join('');
+    el('jobWrap').querySelectorAll('button[data-act]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var id = b.dataset.id, act = b.dataset.act;
+        if (act === 'log'){ showLog(id); return; }
+        if (act === 'delete' && !confirm('从列表中移除该任务记录？已生成的视频文件不会被删除。')) return;
+        api('/api/jobs/'+id+'/'+act, {method:'POST', body:{}}).then(function(){ loadJobs(); loadOverview(); })
+          .catch(function(e){ alert(e.message); });
+      });
+    });
+  }
+  function statusText(s){
+    return {queued:'排队中', running:'转换中', done:'已完成', failed:'失败', canceled:'已取消'}[s] || s;
+  }
+  el('btnRefreshJobs').addEventListener('click', function(){ loadJobs(); loadOverview(); });
+
+  function showLog(id){
+    api('/api/jobs/'+id+'/log?lines=400').then(function(d){
+      el('logBody').textContent = (d.lines||[]).join('\n') || '（暂无日志）';
+      el('dlgLog').showModal();
+    }).catch(function(e){ alert(e.message); });
+  }
+  el('logClose').addEventListener('click', function(){ el('dlgLog').close(); });
+
+  // ---------- 设置
+  function renderSettings(cfg){
+    el('cfgLargest').checked = !!cfg.keep_largest_only;
+    el('cfgMinDur').value = cfg.min_duration_minutes == null ? 20 : cfg.min_duration_minutes;
+    el('cfgCommentary').checked = (cfg.commentary || 'drop') === 'drop';
+    el('cfgBestAudio').checked = !!cfg.best_audio;
+    el('cfgSimpSubs').checked = !!cfg.simplify_subs;
+    el('cfgConcurrent').value = cfg.max_concurrent || 1;
+    el('cfgMkvmerge').value = cfg.mkvmerge_path || '';
+    el('cfg7z').value = cfg.sevenzip_path || '';
+    el('cfgDelete').checked = !!cfg.delete_source;
+  }
+  el('btnSave').addEventListener('click', function(){
+    if (el('cfgDelete').checked && !el('cfgDelete').dataset.confirmed){
+      if (!confirm('确认启用“转换成功后删除源文件”？该操作会直接删除原盘目录或 ISO 镜像，无法通过应用恢复。')) return;
+      el('cfgDelete').dataset.confirmed = '1';
+    }
+    var body = {
+      keep_largest_only: el('cfgLargest').checked,
+      min_duration_minutes: parseFloat(el('cfgMinDur').value||20),
+      commentary: el('cfgCommentary').checked ? 'drop' : 'keep',
+      best_audio: el('cfgBestAudio').checked,
+      simplify_subs: el('cfgSimpSubs').checked,
+      max_concurrent: parseInt(el('cfgConcurrent').value||1),
+      mkvmerge_path: el('cfgMkvmerge').value.trim(),
+      sevenzip_path: el('cfg7z').value.trim(),
+      delete_source: el('cfgDelete').checked
+    };
+    api('/api/config', {method:'POST', body:body}).then(function(){
+      el('saveHint').textContent = '已保存 ' + new Date().toLocaleTimeString();
+      loadOverview();
+    }).catch(function(e){ alert(e.message); });
+  });
+
+  // ---------- 目录浏览（文件夹选择器，交互参考 sacd2dsf）
+  el('btnPickScanDirs').addEventListener('click', function(){ pickDir('scanDirs'); });
+
+  function pickDir(targetId){
+    state.browseTarget = targetId;
+    var start = '';
+    if (state.scanDirs && state.scanDirs.length) { start = state.scanDirs[0]; }
+    openBrowse(start);
+  }
+
+  function showBrowseError(msg){
+    var box = el('browseError');
+    box.textContent = msg || '读取目录失败';
+    box.style.display = '';
+    if (!el('browseList').innerHTML){
+      el('browseList').innerHTML = '<li class="muted">（此目录当前无法打开，可用「上一级」或快捷目录返回）</li>';
+    }
+    if (!el('dlgBrowse').open) { el('dlgBrowse').showModal(); }
+  }
+
+  function openBrowse(path){
+    var roots = (state.overview && state.overview.paths && state.overview.paths.allowed_roots) || [];
+    var url = '/api/browse?path=' + encodeURIComponent(path || roots[0] || '');
+    api(url).then(function(d){
+      state.browseCur = d.path;
+      el('browseError').style.display = 'none';
+      if (d.error) { el('browseError').textContent = d.error; el('browseError').style.display = ''; }
+      el('browsePath').textContent = d.path;
+      var dirs = d.dirs || [];
+      var rows = dirs.map(function(x){
+        return '<li data-path="'+esc(x.path)+'">📁 '+esc(x.name)+'</li>';
+      });
+      (d.files || []).slice(0, 50).forEach(function(f){
+        rows.push('<li class="muted" style="cursor:default">'+(f.iso ? '💿 ' : '📄 ')+esc(f.name)+'</li>');
+      });
+      el('browseList').innerHTML = rows.length ? rows.join('') : '<li class="muted">（无子目录）</li>';
+      el('browseList').querySelectorAll('li[data-path]').forEach(function(li){
+        li.addEventListener('click', function(){ openBrowse(li.dataset.path); });
+      });
+      var quick = d.quick || [];
+      el('browseQuick').innerHTML = quick.length ? quick.map(function(q){
+        return '<button class="ghost small" data-q="'+esc(q)+'">'+esc(q)+'</button>';
+      }).join('') : '';
+      el('browseQuick').querySelectorAll('button[data-q]').forEach(function(b){
+        b.addEventListener('click', function(){ openBrowse(b.dataset.q); });
+      });
+      el('browseHint').textContent = '共 ' + dirs.length + ' 个子目录' +
+        (d.iso_count ? '，' + d.iso_count + ' 个 ISO 镜像' : '') +
+        (d.truncated ? '，文件过多仅显示部分' : '') +
+        (d.writable ? '' : '｜该目录不可写') +
+        (d.parent ? '' : '｜已到根目录') +
+        (d.authorized ? '' : '｜该目录未在授权范围，扫描前请在飞牛中授权该文件夹');
+      el('browseUp').disabled = !d.parent;
+      el('browseUp').dataset.parent = d.parent || '';
+      if (!el('dlgBrowse').open) { el('dlgBrowse').showModal(); }
+    }).catch(function(e){ showBrowseError(e.message); });
+  }
+
+  el('browseUp').addEventListener('click', function(){
+    var p = el('browseUp').dataset.parent;
+    if (p) openBrowse(p);
+  });
+  el('browseCancel').addEventListener('click', function(){ el('dlgBrowse').close(); });
+  el('browsePick').addEventListener('click', function(){
+    var t = state.browseTarget;
+    var cur = state.browseCur;
+    el('dlgBrowse').close();
+    if (!cur) return;
+    if (t === 'scanDirs') { addScanDir(cur); return; }
+    if (t) el(t).value = cur;
+  });
+
+  // ---------- 帮助
+  function renderHelpTools(data){
+    var rows = [
+      ['mkvmerge', '无损封装 MKV（必需）', data.tools.mkvmerge.path, data.tools.mkvmerge.bundled],
+      ['7zz', '读取 ISO 镜像内部结构（处理 ISO 必需）', data.tools.sevenzip.path, data.tools.sevenzip.bundled],
+      ['makemkvcon', '可选，用于个别加密盘', data.tools.makemkvcon.path, data.tools.makemkvcon.bundled]
+    ];
+    el('helpTools').innerHTML = rows.map(function(r){
+      var tag = r[3] ? ' <span class="badge">内置</span>' : '';
+      var st = r[2] ? '<span style="color:#12805c">已就绪</span>'+tag+'<div class="mono muted">'+esc(r[2])+'</div>'
+                    : '<span style="color:#c0392b">未检测到</span>';
+      return '<tr><td><b>'+r[0]+'</b></td><td class="muted">'+r[1]+'</td><td>'+st+'</td></tr>';
+    }).join('');
+  }
+  el('btnRecheck').addEventListener('click', function(){ loadOverview(); });
+
+  // ---------- 轮询
+  loadOverview();
+  loadJobs();
+  setInterval(function(){ loadJobs(); }, 3000);
+  setInterval(function(){ loadOverview(); }, 15000);
+})();
+</script>
+</body>
+</html>
