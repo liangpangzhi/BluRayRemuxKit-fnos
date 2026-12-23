@@ -1,0 +1,15 @@
+appname=BluRayRemuxKit
+version=1.1.0
+display_name=蓝光原盘无损转换
+desc=扫描蓝光原盘(BDMV)与 ISO 镜像，无损 Remux 为 MKV。成品直接写入镜像所在文件夹并与镜像同名。内置 mkvmerge 与 7-Zip 及全部运行库，安装后无外部依赖。
+source=thirdparty
+platform=all
+maintainer=Marvis
+maintainer_url=https://developer.fnnas.com
+os_min_version=1.1.3100
+desktop_uidir=ui
+desktop_applaunchname=BluRayRemuxKit.Application
+install_dep_apps=python312
+ctl_stop=true
+checkport=false
+disable_authorization_path=false
