@@ -1,0 +1,4 @@
+#!/bin/bash
+set -u
+echo "正在安装 BluRayRemuxKit..." >> "${TRIM_PKGVAR}/logs/install.log" 2>/dev/null || true
+exit 0
