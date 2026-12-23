@@ -1,0 +1,130 @@
+#!/bin/bash
+set -u
+
+export PATH=/var/apps/python312/target/bin:$PATH
+
+# 应用内置依赖：安装包自带 mkvmerge / 7z 及其动态库，安装后无需系统预装
+if [ -d "${TRIM_APPDEST}/lib" ]; then
+  export LD_LIBRARY_PATH="${TRIM_APPDEST}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+fi
+if [ -d "${TRIM_APPDEST}/bin" ]; then
+  export PATH="${TRIM_APPDEST}/bin:${PATH}"
+fi
+
+LOG_DIR="${TRIM_PKGVAR}/logs"
+LOG_FILE="${LOG_DIR}/app.log"
+PID_FILE="${TRIM_PKGVAR}/app.pid"
+
+mkdir -p "$LOG_DIR"
+
+log_msg() {
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "$LOG_FILE"
+}
+
+check_process() {
+  local pid="$1"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
+
+status_app() {
+  if [ -f "$PID_FILE" ]; then
+    local pid
+    pid="$(head -n 1 "$PID_FILE" | tr -d '[:space:]')"
+    if check_process "$pid"; then
+      return 0
+    fi
+    rm -f "$PID_FILE"
+  fi
+  return 1
+}
+
+start_app() {
+  if status_app; then
+    return 0
+  fi
+
+  if [ ! -f "${TRIM_APPDEST}/server.py" ]; then
+    echo "应用文件缺失：${TRIM_APPDEST}/server.py" > "$TRIM_TEMP_LOGFILE"
+    return 1
+  fi
+
+  local py
+  py="$(command -v python3 2>/dev/null)"
+  if [ -z "$py" ]; then
+    echo "未找到 python3，请确认已安装 Python 运行时依赖。" > "$TRIM_TEMP_LOGFILE"
+    return 1
+  fi
+
+  log_msg "Starting BluRayRemuxKit (${TRIM_APPVER}) with ${py}"
+  WWW_DIR="${TRIM_APPDEST}/www" \
+  SOCKET_PATH="${TRIM_APPDEST}/app.sock" \
+  GATEWAY_PREFIX="/app/BluRayRemuxKit" \
+  BRS_DATA_DIR="${TRIM_PKGVAR}" \
+  BRS_CONF_DIR="${TRIM_PKGETC}" \
+  BRS_LOG_DIR="${LOG_DIR}" \
+  BRS_SHARE_DIR="${TRIM_PKGHOME}/shares" \
+  PYTHONUNBUFFERED=1 \
+    "$py" "${TRIM_APPDEST}/server.py" >> "$LOG_FILE" 2>&1 &
+
+  echo "$!" > "$PID_FILE"
+  sleep 1
+  if ! status_app; then
+    log_msg "启动失败，详见 $LOG_FILE"
+    echo "应用启动失败，请查看日志文件。" > "$TRIM_TEMP_LOGFILE"
+    return 1
+  fi
+  return 0
+}
+
+stop_app() {
+  log_msg "Stopping BluRayRemuxKit..."
+  local sock="${TRIM_PKGVAR}/app.sock"
+
+  if [ ! -f "$PID_FILE" ]; then
+    rm -f "$sock"
+    return 0
+  fi
+
+  local pid
+  pid="$(head -n 1 "$PID_FILE" | tr -d '[:space:]')"
+
+  if ! check_process "$pid"; then
+    rm -f "$PID_FILE" "$sock"
+    return 0
+  fi
+
+  pkill -TERM -P "$pid" 2>/dev/null || true
+  kill -TERM "$pid" 2>> "$LOG_FILE" || true
+
+  local count=0
+  while check_process "$pid" && [ "$count" -lt 10 ]; do
+    sleep 1
+    count=$((count + 1))
+  done
+
+  if check_process "$pid"; then
+    pkill -KILL -P "$pid" 2>/dev/null || true
+    kill -KILL "$pid" 2>> "$LOG_FILE" || true
+  fi
+
+  rm -f "$PID_FILE" "$sock"
+}
+
+case "${1:-}" in
+  start)
+    start_app
+    ;;
+  stop)
+    stop_app
+    ;;
+  status)
+    if status_app; then
+      exit 0
+    fi
+    exit 3
+    ;;
+  *)
+    echo "Unknown command: ${1:-}" > "$TRIM_TEMP_LOGFILE"
+    exit 1
+    ;;
+esac
