@@ -1,0 +1,30 @@
+#!/bin/bash
+set -u
+
+mkdir -p "${TRIM_PKGVAR}/logs" "${TRIM_PKGVAR}/jobs" "${TRIM_PKGETC}"
+
+# 初始化默认配置（幂等）
+if [ ! -f "${TRIM_PKGETC}/config.json" ]; then
+  cat > "${TRIM_PKGETC}/config.json" <<'JSON'
+{
+  "output_dir": "",
+  "scan_paths": [],
+  "scan_depth": 4,
+  "keep_largest_only": true,
+  "min_duration_minutes": 20,
+  "per_video_folder": true,
+  "commentary": "drop",
+  "best_audio": true,
+  "simplify_subs": false,
+  "delete_source": false,
+  "max_concurrent": 1,
+  "mkvmerge_path": "",
+  "sevenzip_path": "",
+  "makemkvcon_path": "",
+  "extra_args": ""
+}
+JSON
+fi
+
+echo "$(date '+%Y-%m-%d %H:%M:%S') - install_callback done" >> "${TRIM_PKGVAR}/logs/install.log"
+exit 0
