@@ -1,0 +1,5 @@
+#!/bin/bash
+set -u
+# 升级时保留用户配置与任务记录，仅补齐新增字段由应用启动时处理
+mkdir -p "${TRIM_PKGVAR}/logs" "${TRIM_PKGVAR}/jobs"
+exit 0
