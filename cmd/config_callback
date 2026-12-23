@@ -1,0 +1,6 @@
+#!/bin/bash
+set -u
+# 配置变更后重启服务使新配置生效
+"${TRIM_APPDEST}/../cmd/main" stop >/dev/null 2>&1 || true
+"${TRIM_APPDEST}/../cmd/main" start >/dev/null 2>&1 || true
+exit 0
